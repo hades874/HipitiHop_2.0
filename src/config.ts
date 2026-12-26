@@ -53,7 +53,8 @@ export const DRAGON = {
   bottom: FLOOR - 40,
   /** Only the head can be hit. Measured from x and the middle of the head. */
   head: { x: -55, y: -32, w: 130, h: 64 },
-  fire: { every: 1.8, length: 0.6, x: 75, w: 165, h: 76 },
+  /** Regular bursts, plus one whenever an evil scientist comes within `notice` of the flame's tip. */
+  fire: { every: 1.8, length: 0.6, x: 75, w: 165, h: 76, notice: 60 },
   /** Seconds without harm after getting on and after losing the dragon. */
   safe: 1.5,
 };

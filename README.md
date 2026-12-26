@@ -2,7 +2,7 @@
 
 A browser remake of HipitiHop 1.0, a 2025 desktop game made with C++ and iGraphics. You are Freddy, a mutant frog, saving the lab's apples from evil scientists and their traps.
 
-Touch the Good Scientist to get his flask, which calls Mr. Cuddles, the dragon. He flies, burns evil scientists and slime, and takes one hit for you. Slime bounces through the lab at different heights: go over or under it.
+Touch the Good Scientist to get his flask, which calls Mr. Cuddles, the dragon. He flies, burns evil scientists and slime, and takes one hit for you from spikes or slime. Evil scientists cannot hurt him. Slime bounces through the lab at different heights: go over or under it.
 
 After 90 seconds Dr. Rotten, the boss, arrives with a net of stolen apples. Dodge his attacks and touch the red flasks to throw them at him. Three hits break his machine and the apples spill out; if you take too long, he escapes.
 

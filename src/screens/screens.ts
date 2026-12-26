@@ -53,7 +53,7 @@ const html = `
       <dt><img src="${asset('obs/pinS.png')}" alt="Spikes" width="112" height="40"></dt><dd>Spikes and evil scientists end the run.</dd>
       <dt><img src="${asset('slime/slimeRound.png')}" alt="Slime" width="54" height="51"></dt><dd>Slime bounces through the lab. Go over or under it.</dd>
       <dt><img src="${asset('characters/goodOffer.png')}" alt="Good Scientist" width="43" height="66"></dt><dd>Touch the <b class="green">Good Scientist</b> to call a dragon.</dd>
-      <dt><img src="${asset('dragon/head.png')}" alt="Dragon" width="77" height="58"></dt><dd>Hold to rise, let go to sink. It takes one hit for you.</dd>
+      <dt><img src="${asset('dragon/head.png')}" alt="Dragon" width="77" height="58"></dt><dd>Hold to rise, let go to sink. It burns evil scientists. Spikes or slime cost you the dragon.</dd>
       <dt><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd></dt><dd>Pause, resume, music on or off.</dd>
     </dl>
     <button class="btn" data-go="characters">Characters</button>

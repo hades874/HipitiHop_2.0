@@ -1,6 +1,6 @@
 import { BOSS, DRAGON, FLOOR, PLAYER } from '../config';
 import { moveBoss, newBoss, throwFlask, type Boss } from './boss';
-import { Course, hazardBoxes } from './course';
+import { Course, hazardBoxes, type Hazard } from './course';
 import { breathing, fireBox, headBox, moveDragon, newDragon, type Dragon } from './dragon';
 import { overlaps, type Box } from './geometry';
 import { hop, movePlayer, newPlayer, playerBox, type Player } from './player';
@@ -52,6 +52,7 @@ export class World {
     if (this.dragon) {
       const before = breathing(this.dragon);
       moveDragon(this.dragon, this.held, dt);
+      this.aim(this.dragon);
       if (!before && breathing(this.dragon)) this.events.push({ type: 'fire' });
     } else movePlayer(player, dt); // after a crash Freddy still drops to the floor
     if (this.crashed) return;
@@ -71,7 +72,10 @@ export class World {
     const helper = course.helpers.find((h) => !h.given && overlaps(me, h));
     if (helper && !this.dragon) { helper.given = true; this.mount(); return; }
 
-    if (this.dragon && breathing(this.dragon)) this.burn(fireBox(this.dragon, this.dragonX));
+    if (this.dragon) {
+      if (breathing(this.dragon)) this.burn(fireBox(this.dragon, this.dragonX));
+      this.burnEvil(me); // evil scientists are no match for the dragon, even without fire
+    }
     if (this.safe > 0) return;
     const slime = course.slimes.find((s) => s.delay <= 0 && overlaps(me, slimeBox(s)));
     if (slime) this.splat(slime);
@@ -122,10 +126,24 @@ export class World {
     this.events.push({ type: 'dragon', x, y });
   }
 
+  /** Breathes fire at an evil scientist as he comes within reach, without waiting for the next burst. */
+  private aim(d: Dragon): void {
+    if (d.age < DRAGON.slide || breathing(d)) return;
+    const fire = fireBox(d, this.dragonX), reach = { ...fire, w: fire.w + DRAGON.fire.notice };
+    if (this.evilIn(reach).length) d.aimed = DRAGON.fire.length;
+  }
+
+  private evilIn(box: Box): Hazard[] {
+    return this.course.hazards.filter((h) => h.kind === 'evil' && hazardBoxes(h).some((b) => overlaps(box, b)));
+  }
+
   private burn(fire: Box): void {
-    const { course } = this;
-    for (const s of course.slimes.filter((s) => s.delay <= 0 && overlaps(fire, slimeBox(s)))) this.splat(s);
-    const burned = course.hazards.filter((h) => h.kind === 'evil' && hazardBoxes(h).some((b) => overlaps(fire, b)));
+    for (const s of this.course.slimes.filter((s) => s.delay <= 0 && overlaps(fire, slimeBox(s)))) this.splat(s);
+    this.burnEvil(fire);
+  }
+
+  private burnEvil(box: Box): void {
+    const { course } = this, burned = this.evilIn(box);
     if (!burned.length) return;
     course.hazards = course.hazards.filter((h) => !burned.includes(h));
     for (const h of burned) this.events.push({ type: 'boom', ...middle(h) });

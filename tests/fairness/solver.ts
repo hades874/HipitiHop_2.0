@@ -10,7 +10,7 @@ import { slimeBox } from '../../src/game/slime';
 
 // Explores every reachable position of a player who can act at most six times a second and needs
 // some clearance around each danger. If no position survives, that course is impossible.
-// The dragon's fire is ignored.
+// Stricter than the game: the dragon has no fire here, and has to avoid evil scientists too.
 const TICKS = 20; // one decision every 1/6 s
 const CHECK = 4;
 const MARGIN = 8;

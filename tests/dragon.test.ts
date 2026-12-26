@@ -94,6 +94,63 @@ describe('the dragon', () => {
     expect(w.dragon).not.toBeNull();
     expect(w.score).toBe(0);
   });
+  it('breathes fire at a scientist who comes within reach between bursts', () => {
+    for (const speedUp of [0, 160]) { // slowest and fastest lab
+      const w = emptyWorld(true);
+      w.course.elapsed = speedUp;
+      w.dragon!.y = DRAGON.bottom;
+      noFire(w);
+      w.course.hazards = [evil(w.dragonX + DRAGON.fire.x + DRAGON.fire.w + DRAGON.fire.notice + 5)];
+      w.step(STEP);
+      expect(breathing(w.dragon!)).toBe(false);
+      run(w, 0.4);
+      expect(w.course.hazards).toEqual([]);
+      expect(w.dragon).not.toBeNull();
+      expect(types(w).filter((t) => t === 'fire' || t === 'boom')).toEqual(['fire', 'boom']);
+    }
+  });
+  it('does not aim at spikes, or at scientists out of its reach', () => {
+    const w = emptyWorld(true);
+    w.dragon!.y = DRAGON.top;
+    noFire(w);
+    w.course.hazards = [evil(500), { kind: 'pinUp', x: 460, y: 80, ...SIZE.pinUp }];
+    w.step(STEP);
+    expect(breathing(w.dragon!)).toBe(false);
+  });
+  it('burns a scientist it touches between bursts', () => {
+    const w = emptyWorld(true);
+    w.dragon!.y = DRAGON.bottom;
+    noFire(w);
+    w.course.hazards = [evil(DRAGON.x - 40)];
+    w.step(STEP);
+    expect(w.course.hazards).toEqual([]);
+    expect(w.dragon).not.toBeNull();
+    expect(types(w)).toEqual(['boom']);
+  });
+  it('does not aim at slime', () => {
+    const w = emptyWorld(true);
+    noFire(w);
+    w.course.slimes = [slimeAt(DRAGON.x + 200, w.dragon!.y)];
+    w.step(STEP);
+    expect(breathing(w.dragon!)).toBe(false);
+    expect(w.course.slimes).toHaveLength(1);
+  });
+  it('is not hurt by touching a scientist, only by spikes and slime', () => {
+    const touch = (add: (w: World) => void) => {
+      const w = emptyWorld(true);
+      w.dragon!.y = DRAGON.bottom;
+      noFire(w);
+      add(w);
+      w.step(STEP);
+      return w.dragon !== null;
+    };
+    const x = DRAGON.x - 40;
+    expect(touch((w) => { w.course.hazards = [evil(x)]; })).toBe(true);
+    for (const kind of ['pinUp', 'pinDown', 'pinS'] as const) {
+      expect(touch((w) => { w.course.hazards = [{ kind, x, y: DRAGON.bottom - 20, ...SIZE[kind] }]; })).toBe(false);
+    }
+    expect(touch((w) => { w.course.slimes = [slimeAt(DRAGON.x, DRAGON.bottom)]; })).toBe(false);
+  });
   it('breathes fire only in bursts', () => {
     const d = newDragon(400);
     expect(breathing(d)).toBe(false);
