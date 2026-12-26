@@ -51,7 +51,7 @@ const html = `
       <dt><kbd>F</kbd> <kbd>Space</kbd> <kbd>↑</kbd></dt><dd>Hop, also in mid-air. A click or a tap works too.</dd>
       <dt><img src="${asset('apple.png')}" alt="Apples" width="33" height="36"></dt><dd>Save every <b class="red">apple</b> you can.</dd>
       <dt><img src="${asset('obs/pinS.png')}" alt="Spikes" width="112" height="40"></dt><dd>Spikes and evil scientists end the run.</dd>
-      <dt><img src="${asset('missile/warnLock.png')}" alt="Missile warning" width="46" height="46"></dt><dd>A missile is coming at this height. Move!</dd>
+      <dt><img src="${asset('slime/slimeRound.png')}" alt="Slime" width="54" height="51"></dt><dd>Slime bounces through the lab. Go over or under it.</dd>
       <dt><img src="${asset('characters/goodOffer.png')}" alt="Good Scientist" width="43" height="66"></dt><dd>Touch the <b class="green">Good Scientist</b> to call a dragon.</dd>
       <dt><img src="${asset('dragon/head.png')}" alt="Dragon" width="77" height="58"></dt><dd>Hold to rise, let go to sink. It takes one hit for you.</dd>
       <dt><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd></dt><dd>Pause, resume, music on or off.</dd>

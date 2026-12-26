@@ -39,11 +39,12 @@ export class GameAudio {
       this.tone('square', 105, 48, 0.5, 0.07, ARRIVAL.roar);
     }
     if (type === 'fire') this.noise(1400, 400, 0.6, 0.16);
-    if (type === 'warn') { this.tone('square', 740, 740, 0.08, 0.05); this.tone('square', 740, 740, 0.08, 0.05, 0.3); this.tone('square', 740, 740, 0.08, 0.05, 0.6); }
-    if (type === 'lock') { this.tone('square', 1100, 1100, 0.1, 0.06); this.tone('square', 1100, 1100, 0.1, 0.06, 0.15); }
-    if (type === 'launch') this.noise(500, 2600, 0.7, 0.12);
+    if (type === 'throw') this.noise(500, 2600, 0.5, 0.12);
+    if (type === 'lob') this.tone('sine', 160, 420, 0.16, 0.16);
+    if (type === 'bounce') this.tone('sine', 190, 80, 0.12, 0.12);
+    if (type === 'splat') { this.noise(900, 200, 0.25, 0.2); this.tone('sine', 260, 60, 0.22, 0.16); }
     if (type === 'boom') this.noise(1100, 90, 0.4, 0.22);
-    if (type === 'lost') { this.noise(1600, 70, 0.7, 0.3); this.tone('sawtooth', 260, 70, 0.5, 0.14); }
+    if (type === 'lost' || type === 'beaten') { this.noise(1600, 70, 0.7, 0.3); this.tone('sawtooth', 260, 70, 0.5, 0.14); }
     if (type === 'crash') { this.tone('sawtooth', 320, 60, 0.45, 0.18); this.tone('square', 110, 45, 0.3, 0.12); }
   }
 

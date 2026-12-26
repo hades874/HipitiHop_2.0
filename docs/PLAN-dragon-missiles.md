@@ -1,5 +1,7 @@
 # HipitiHop 2.0: Good Scientist, dragon and missiles
 
+**Update, later on 2026-12-26:** missiles were replaced by bouncing slime, because they felt too much like Jetpack Joyride. See `PLAN-boss.md`. The missile parts below are history.
+
 **Status:** built. The art and all four proposals below were approved on 2026-12-26.
 
 This replaces one line of `PLAN.md`: "Good Scientist stays decorative".

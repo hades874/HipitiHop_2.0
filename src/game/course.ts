@@ -1,7 +1,7 @@
-import { COURSE, FLOOR, HELPER, MISSILE, PLAYER, SIZE, SPEED, VIEW } from '../config';
+import { BOSS, COURSE, FLOOR, HELPER, PLAYER, SIZE, SLIME, SPEED, VIEW } from '../config';
 import type { Box } from './geometry';
-import { moveMissile, newMissile, salvoTime, type Missile } from './missile';
 import type { Random } from './random';
+import { lobbedSlime, moveSlime, newSlime, slimeTime, type Slime } from './slime';
 
 export type PinKind = 'pinUp' | 'pinDown' | 'pinS';
 export type HazardKind = PinKind | 'evil';
@@ -13,11 +13,8 @@ export interface Helper extends Box { given: boolean }
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const mix = (r: { start: number; end: number }, t: number) => r.start + (r.end - r.start) * t;
 
-/** 0 at the start of a run, 1 at full speed; rises quickly at first and then levels off. */
-export function difficulty(elapsed: number): number {
-  const p = clamp01(elapsed / SPEED.rampTime);
-  return p * (2 - p);
-}
+/** 0 at the start of a run, 1 at full speed; rises evenly in between. */
+export const difficulty = (elapsed: number): number => clamp01(elapsed / SPEED.rampTime);
 export const speedAt = (elapsed: number): number =>
   SPEED.start + (SPEED.max - SPEED.start) * difficulty(elapsed);
 
@@ -82,12 +79,12 @@ const patterns: Record<string, { from: number; weight: number; place: Pattern }>
     const end = c.gate(x, first);
     return c.gate(end + speed * 0.95, second);
   } },
-  /** An empty stretch, long enough for the missiles to come and go before the next hazard. */
-  missiles: { from: MISSILE.first, weight: 2.5, place: (c, x, speed) => {
-    const count = c.elapsed < MISSILE.severalFrom ? 1 : c.pick([1, 2, 3]);
+  /** An empty stretch, long enough for the slimes to come and go before the next hazard. */
+  slimes: { from: SLIME.first, weight: 2.5, place: (c, x, speed) => {
+    const count = c.elapsed < SLIME.severalFrom ? 1 : c.pick([1, 2, 3]);
     c.salvos.push({ x, count });
     c.appleRow(x + speed * 0.8, c.between(300, 560), 5);
-    return x + speed * (salvoTime(count, speed, PLAYER.x) + 0.2) - c.gap;
+    return x + speed * (slimeTime(count, speed, PLAYER.x) + 0.2) - c.gap;
   } },
 };
 
@@ -102,18 +99,23 @@ export class Course {
   hazards: Hazard[] = [];
   apples: Apple[] = [];
   helpers: Helper[] = [];
-  missiles: Missile[] = [];
-  /** Missiles still to come: they start once the hazard before their stretch has gone by. */
+  slimes: Slime[] = [];
+  /** Slimes still to come: they start once the hazard before their stretch has gone by. */
   salvos: { x: number; count: number }[] = [];
   distance = 0;
+  /** Times the boss was beaten in this run. */
+  wins = 0;
+  private boost = 0; // extra speed, which rises gradually to what the wins are worth
   private nextX = COURSE.firstPatternX;
   private last = '';
   private helperIn = HELPER.first;
   private dragon = false;
+  /** During a boss fight the lab adds nothing of its own. */
+  private held = false;
 
   constructor(private random: Random, public elapsed = 0) { this.fill(); }
 
-  get speed(): number { return speedAt(this.elapsed); }
+  get speed(): number { return speedAt(this.elapsed) + this.boost; }
   /** Free distance between patterns. */
   get gap(): number { return this.speed * mix(COURSE.breather, difficulty(this.elapsed)); }
   get opening(): number { return mix(COURSE.opening, difficulty(this.elapsed)); }
@@ -121,6 +123,7 @@ export class Course {
   advance(dt: number): void {
     const dx = this.speed * dt;
     this.elapsed += dt;
+    this.boost = Math.min(this.boost + 10 * dt, SPEED.perWin * Math.min(this.wins, SPEED.wins));
     this.distance += dx;
     this.nextX -= dx;
     for (const list of [this.hazards, this.apples, this.helpers, this.salvos]) for (const o of list) o.x -= dx;
@@ -131,11 +134,12 @@ export class Course {
 
     while (this.salvos[0] && this.salvos[0].x <= PLAYER.x + this.gap) {
       const { count } = this.salvos.shift()!;
-      for (let i = 0; i < count; i++) this.missiles.push(newMissile(i * MISSILE.stagger));
+      for (let i = 0; i < count; i++) this.slimes.push(newSlime(i * SLIME.stagger, this.between(SLIME.heights.low, SLIME.heights.high)));
     }
-    for (const m of this.missiles) moveMissile(m, dt, this.speed);
-    if (this.missiles[0] && this.missiles[0].x < -900) this.missiles.shift(); // its smoke is gone too
+    for (const s of this.slimes) moveSlime(s, dt, this.speed);
+    if (this.slimes[0] && this.slimes[0].x < -60) this.slimes.shift();
 
+    if (this.held) return;
     if (!this.dragon) this.helperIn -= dt;
     this.fill();
   }
@@ -146,11 +150,23 @@ export class Course {
     this.helperIn = HELPER.every;
   }
 
-  /** Removes every hazard and missile on screen and returns them. */
-  clearScreen(): (Hazard | Missile)[] {
-    const gone = [...this.hazards.filter((h) => h.x < VIEW.w), ...this.missiles.filter((m) => m.phase === 'fly' && m.x > 0)];
+  hold(): void { this.held = true; }
+  resume(): void {
+    this.held = false;
+    this.nextX = VIEW.w + 60;
+    this.helperIn = Math.max(this.helperIn, HELPER.afterBoss);
+  }
+  /** Nothing dangerous is left in front of Freddy. */
+  get clear(): boolean {
+    return !this.salvos.length && !this.hazards.some((h) => h.x + h.w > 0)
+      && !this.slimes.some((s) => s.x > 0);
+  }
+
+  /** Removes every hazard and slime on screen and returns them. */
+  clearScreen(): (Hazard | Slime)[] {
+    const gone = [...this.hazards.filter((h) => h.x < VIEW.w), ...this.slimes.filter((s) => s.delay <= 0 && s.x > 0 && s.x < VIEW.w)];
     this.hazards = this.hazards.filter((h) => h.x >= VIEW.w);
-    this.missiles = [];
+    this.slimes = [];
     return gone;
   }
 
@@ -178,6 +194,19 @@ export class Course {
 
   pin(kind: PinKind, x: number, y: number): void { this.hazards.push({ kind, x, y, ...SIZE[kind] }); }
   evil(x: number): void { this.hazards.push({ kind: 'evil', x, y: FLOOR - SIZE.evil.h, ...SIZE.evil }); }
+  /** Slime from the boss's cannon. */
+  lob(delay: number): void {
+    const { x, y } = BOSS.cannon;
+    this.slimes.push(lobbedSlime(delay, this.between(FLOOR - SLIME.r - y, SLIME.heights.high), x, y));
+  }
+  /** The boss's stolen apples, in a gentle wave starting at his broken machine. */
+  spill(): void {
+    const x = BOSS.x + 70;
+    for (let i = 0; i < BOSS.apples; i++) {
+      this.apples.push({ x: x + i * SIZE.appleGap, y: 420 + 110 * Math.sin(i / 6), ...SIZE.apple, taken: false });
+    }
+    this.nextX = x + BOSS.apples * SIZE.appleGap + this.gap;
+  }
   appleRow(x: number, y: number, count: number, rise = 0): number {
     for (let i = 0; i < count; i++) {
       this.apples.push({ x: x + i * SIZE.appleGap, y: y + i * rise, ...SIZE.apple, taken: false });

@@ -1,4 +1,4 @@
-// The dragon, missiles and the Good Scientist's flask. Shapes are drawn onto the same kind of pixel grid as sprites.mjs:
+// The dragon, explosions and the Good Scientist's flask. Shapes are drawn onto the same kind of pixel grid as sprites.mjs:
 // one character = one pixel, few colours, dark outline, light from the top.
 import * as S from './sprites.mjs';
 
@@ -98,56 +98,10 @@ const dragon = {
   body1: dragonBody(1), body2: dragonBody(0.86), body3: dragonBody(0.7), body4: dragonBody(0.54), tail: dragonTail(),
 };
 
-// ---------------------------------------------------------------- missiles
+// ---------------------------------------------------------------- fire and explosions
 const firePalette = { r: '#e8431f', o: '#ff8a1e', y: '#ffd23e', w: '#fff8d0', '#': '#7a1c18' };
 const fires = { fire1: fire(0), fire2: fire(1), fire3: fire(2) };
-const missilePalette = {
-  '#': '#1f1c30', R: '#e23a3a', O: '#ff8a78', P: '#981c38', W: '#ffffff', a: '#d3d6e0', b: '#9a9db4', c: '#646880', K: '#3a3c50',
-  r: '#e8431f', o: '#ff8a1e', y: '#ffd23e', w: '#fff8d0',
-};
-function missile(f) {
-  const g = new Grid(56, 25), m = 12;
-  // flame behind, pointing right
-  const l = [21, 26, 18][f];
-  const flame = (l, h, c) => g.poly([[29, m - h * 0.7], [30 + l * 0.28, m - h], [30 + l * 0.36, m - h * 0.55], [30 + l * 0.66, m - h * 0.6], [30 + l * 0.6, m - h * 0.2], [30 + l, m + 0.5], [30 + l * 0.6, m + 1 + h * 0.25], [30 + l * 0.7, m + 1 + h * 0.7], [30 + l * 0.36, m + 1 + h * 0.55], [30 + l * 0.26, m + 1 + h], [29, m + 1 + h * 0.7]], c);
-  flame(l, 10, 'r'); flame(l * 0.84, 7.5, 'o'); flame(l * 0.62, 5.5, 'y'); flame(l * 0.4, 3.5, 'w');
-  const b = new Grid(56, 25);
-  b.poly([[20, 8], [28, 1], [30, 1], [30, 8]], 'R').poly([[20, 17], [28, 24], [30, 24], [30, 17]], 'P'); // top and bottom fins
-  b.poly([[10, 6], [28, 6], [28, 19], [10, 19]], 'a').poly([[10, 6], [28, 6], [28, 9], [10, 9]], 'W').poly([[10, 13], [28, 13], [28, 19], [10, 19]], 'b').poly([[10, 17], [28, 17], [28, 19], [10, 19]], 'c');
-  b.oval(10.5, 12.5, 9.5, 6.6, 'R').poly([[11, 0], [20, 0], [20, 25], [11, 25]], '.', 'R');
-  b.poly([[11, 6], [20, 6], [20, 19], [11, 19]], 'a', '.').poly([[11, 6], [28, 6], [28, 9], [11, 9]], 'W').poly([[11, 13], [28, 13], [28, 19], [11, 19]], 'b').poly([[11, 17], [28, 17], [28, 19], [11, 19]], 'c');
-  b.poly([[0, 14], [11, 14], [11, 20], [0, 20]], 'P', 'R').oval(7, 9.4, 2.6, 1.4, 'O', 'R');
-  b.poly([[20, 8], [28, 1], [30, 1], [30, 6], [20, 6]], 'R', '.');
-  b.poly([[17, 11], [28, 10], [30, 11], [30, 14], [17, 14]], 'R').poly([[17, 13], [30, 13], [30, 14], [17, 14]], 'P'); // middle fin
-  b.poly([[28, 7], [31, 8], [31, 17], [28, 18]], 'K'); // nozzle
-  b.line(11, 6, 11, 18, 'c');
-  return g.put(b.outline().rows(), 0, 0).rows();
-}
-const missiles = { missile1: missile(0), missile2: missile(1), missile3: missile(2) };
-
-const warnPalette = { '#': '#5a1620', r: '#e8431f', o: '#ff8a1e', y: '#ffd23e', w: '#fff8d0', W: '#ffffff' };
-function warning(locked) {
-  const g = new Grid(33, 33), m = 16.5;
-  if (locked) {
-    const star = (r1, r2, c) => g.poly(Array.from({ length: 24 }, (_, i) => { const r = i % 2 ? r2 : r1, t = (i / 24) * 2 * Math.PI - Math.PI / 2; return [m + r * Math.cos(t), m + r * Math.sin(t)]; }), c);
-    star(16, 11.5, 'y'); star(14, 10.5, 'w');
-  }
-  const b = new Grid(33, 33), dx = locked ? 0 : -5;
-  b.poly([[13 + dx, 6], [20 + dx, 6], [18.5 + dx, 19], [14.5 + dx, 19]], locked ? 'r' : 'o').oval(m + dx, 23.5, 2.6, 2.6, locked ? 'r' : 'o');
-  b.poly([[14 + dx, 7], [16 + dx, 7], [16 + dx, 17], [15 + dx, 17]], locked ? 'o' : 'y');
-  if (!locked) b.poly([[21, 11], [29, 16.5], [21, 22]], 'r').poly([[22, 13], [26, 16], [22, 16]], 'o');
-  return g.put(b.outline().rows(), 0, 0).rows();
-}
-const warnings = { warnTrack: warning(false), warnLock: warning(true) };
-
 const smokePalette = { a: '#d8b06a', b: '#b98a48', c: '#8a6a44', d: '#b4b0ac', e: '#8c8884', f: '#6a6664' };
-function puff(r, [hi, mid, lo]) {
-  const g = new Grid(15, 15);
-  g.oval(7.5, 7.5, r, r * 0.94, lo).oval(7, 7, r * 0.82, r * 0.8, mid, lo).oval(6.2, 5.8, r * 0.45, r * 0.4, hi, mid);
-  return g.rows();
-}
-const smokes = { smoke1: puff(7.2, 'abc'), smoke2: puff(5.7, 'abc'), smoke3: puff(4.2, 'def'), smoke4: puff(2.8, 'def') };
-
 function boom(f) {
   const g = new Grid(49, 49), m = 24.5;
   const star = (r1, r2, n, turn, c) => g.poly(Array.from({ length: n * 2 }, (_, i) => { const r = (i % 2 ? r2 : r1) * (1 + 0.12 * Math.sin(i * 2.7)), t = (i / (n * 2)) * 2 * Math.PI + turn; return [m + r * Math.cos(t), m + r * Math.sin(t)]; }), c);
@@ -192,6 +146,5 @@ const heroes = { goodOffer: goodRaised(true), goodCheer: goodRaised(false) };
 /** Folder, sprites, colours. */
 export const sheets = [
   ['dragon', dragon, dragonPalette], ['dragon', fires, firePalette],
-  ['missile', missiles, missilePalette], ['missile', warnings, warnPalette], ['missile', smokes, smokePalette],
-  ['missile', booms, boomPalette], ['characters', flasks, flaskPalette], ['characters', heroes, S.goodPalette],
+  ['effects', booms, boomPalette], ['characters', flasks, flaskPalette], ['characters', heroes, S.goodPalette],
 ];

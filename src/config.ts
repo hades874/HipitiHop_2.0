@@ -17,14 +17,15 @@ export const PLAYER = {
   inset: { left: 12, right: 10, top: 10, bottom: 6 },
 };
 
-export const SPEED = { start: 260, max: 620, rampTime: 120 };
+/** The lab starts slowly and keeps getting faster, evenly, for the whole ramp. Each win over the boss adds a bit more. */
+export const SPEED = { start: 260, max: 700, rampTime: 160, perWin: 30, wins: 2 };
 
 export const COURSE = {
   firstPatternX: 1000,
   /** Free travel time between patterns, from the start of a run to full speed. */
-  breather: { start: 1.6, end: 1.2 },
+  breather: { start: 1.6, end: 1 },
   /** Height of the opening Freddy must pass through, likewise. */
-  opening: { start: 230, end: 190 },
+  opening: { start: 230, end: 180 },
 };
 
 export const SIZE = {
@@ -40,7 +41,7 @@ export const SIZE = {
 export const CRASH_PAUSE = 0.9; // seconds between the crash and the game-over screen
 
 /** The Good Scientist, who hands over the dragon flask. Times count only while Freddy has no dragon. */
-export const HELPER = { first: 16, every: 35 }; // he takes about 4 s to scroll into reach
+export const HELPER = { first: 16, every: 35, afterBoss: 15 }; // he takes about 4 s to scroll into reach
 
 export const DRAGON = {
   x: 345, // where the neck sits; Freddy slides here from PLAYER.x
@@ -57,14 +58,36 @@ export const DRAGON = {
   safe: 1.5,
 };
 
-export const MISSILE = {
-  first: 27, // seconds into a run
-  severalFrom: 80, // from here on, up to three in a row
-  track: 1.2, // the sign follows Freddy
-  lock: 0.5, // the sign flashes and stays put
-  stagger: 0.8, // between missiles in a row
-  extraSpeed: 430, // faster than the lab scrolls
-  x: VIEW.w + 50, // where the nose starts
-  w: 85, // body without the flame
-  hit: { x: 4, y: -17, w: 76, h: 34 },
+export const SLIME = {
+  first: 22, // seconds into a run
+  severalFrom: 55, // from here on, up to three in a row
+  stagger: 0.7, // between slimes in a row
+  extraSpeed: 150, // faster than the lab scrolls
+  gravity: 1300,
+  heights: { low: 130, high: 470 }, // how high one bounces
+  x: VIEW.w + 50, // where it appears
+  r: 38, // from its middle to the floor
+  hit: 50, // size of the part that hurts, smaller than what is drawn
+};
+
+/** Dr. Rotten, the boss. */
+export const BOSS = {
+  first: 90, // seconds into a run
+  every: 75, // after a fight ends
+  hits: 3, // red flasks needed to beat him
+  attacks: 8, // after this many he leaves with the apples
+  x: 940, // top left corner of his machine, clear of the right edge
+  y: 206,
+  enter: 2,
+  broken: 3, // the machine shakes, then falls out of view
+  escape: 1.5,
+  // Each attack grows with every hit he has taken and every time he was beaten before
+  slimes: { least: 3, most: 6 },
+  gates: { least: 2, most: 5 },
+  cannon: { x: 940, y: 353 },
+  slimeStagger: 0.55,
+  flask: { w: 44, h: 52, top: 230, bottom: 500, sway: 60, swayTime: 1.5 }, // incoming red flask, the heights it can come at, and how it bobs
+  throwTime: 0.55,
+  target: { x: 1000, y: 336 }, // where a thrown flask lands
+  apples: 40, // spilled when he is beaten
 };

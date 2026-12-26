@@ -1,9 +1,10 @@
 import { ARRIVAL, leap, swoop } from './arrival';
-import { DRAGON, FLOOR, MISSILE, PLAYER, SIZE, SPEED, STEP, VIEW } from './config';
+import { BOSS, DRAGON, FLOOR, PLAYER, SIZE, SLIME, SPEED, STEP, VIEW } from './config';
+import type { Boss } from './game/boss';
 import type { HazardKind } from './game/course';
 import { breathing, type Dragon } from './game/dragon';
-import type { Missile } from './game/missile';
 import { onFloor } from './game/player';
+import type { Slime } from './game/slime';
 import type { GameEvent, World } from './game/world';
 
 const FILES = {
@@ -17,10 +18,11 @@ const FILES = {
   head: 'dragon/head.png', headOpen: 'dragon/headOpen.png', tail: 'dragon/tail.png',
   body1: 'dragon/body1.png', body2: 'dragon/body2.png', body3: 'dragon/body3.png', body4: 'dragon/body4.png',
   fire1: 'dragon/fire1.png', fire2: 'dragon/fire2.png', fire3: 'dragon/fire3.png',
-  missile1: 'missile/missile1.png', missile2: 'missile/missile2.png', missile3: 'missile/missile3.png',
-  warnTrack: 'missile/warnTrack.png', warnLock: 'missile/warnLock.png',
-  smoke1: 'missile/smoke1.png', smoke2: 'missile/smoke2.png', smoke3: 'missile/smoke3.png', smoke4: 'missile/smoke4.png',
-  boom1: 'missile/boom1.png', boom2: 'missile/boom2.png', boom3: 'missile/boom3.png', boom4: 'missile/boom4.png',
+  slimeRound: 'slime/slimeRound.png', slimeTall: 'slime/slimeTall.png', slimeFlat: 'slime/slimeFlat.png',
+  boom1: 'effects/boom1.png', boom2: 'effects/boom2.png', boom3: 'effects/boom3.png', boom4: 'effects/boom4.png',
+  machine: 'boss/machine.png', machineLaugh: 'boss/machineLaugh.png', machineHit: 'boss/machineHit.png', machineBroken: 'boss/machineBroken.png',
+  flames1: 'boss/flames1.png', flames2: 'boss/flames2.png', flames3: 'boss/flames3.png', net: 'boss/net.png', netTorn: 'boss/netTorn.png',
+  redFlask1: 'boss/redFlask1.png', redFlask2: 'boss/redFlask2.png', redFlask3: 'boss/redFlask3.png',
   apple: 'apple.png', pinUp: 'obs/pinUp.png', pinDown: 'obs/pinDown.png', pinS: 'obs/pinS.png',
 } satisfies Record<string, string> & Record<HazardKind, string>;
 type ImageName = keyof typeof FILES;
@@ -42,9 +44,9 @@ const strides = (speed: number) => 2.2 + (1.2 * (speed - SPEED.start)) / (SPEED.
 const HUD_FONT = 'bold 30px Calibri, Carlito, "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const PIXEL = 2.75 / 4; // the files are drawn at 4 times their pixel grid; one of those pixels is 2.75 units in the game
 const FLASKS = ['flask1', 'flask2', 'flask3'] as const;
+const RED_FLASKS = ['redFlask1', 'redFlask2', 'redFlask3'] as const;
+const JETS = ['flames1', 'flames2', 'flames3'] as const;
 const FIRES = ['fire1', 'fire2', 'fire3'] as const;
-const FLAMES = ['missile1', 'missile2', 'missile3'] as const;
-const SMOKES = ['smoke1', 'smoke2', 'smoke3', 'smoke4'] as const;
 const BOOMS = ['boom1', 'boom2', 'boom3', 'boom4'] as const;
 const BOOM_FRAME = 0.09;
 /** The dragon from neck to tail: what to draw, how far behind the head. */
@@ -52,9 +54,11 @@ const BODY = (['body1', 'body1', 'body1', 'body1', 'body2', 'body2', 'body3', 'b
   .map((image, i) => ({ image, dx: -34 - i * 33 + (image === 'tail' ? 6 : 0), delay: i * 0.085 }));
 
 interface Pop { x: number; y: number; age: number }
-interface Boom extends Pop { size: number }
+interface Boom extends Pop { size: number; onBoss: boolean }
 interface Spark extends Pop { vx: number; vy: number; life: number; size: number; colour: string }
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const MAGIC = ['#a4d040', '#c6e86a', '#7de8f0', '#ffffff'];
+const GOO = ['#c04ad8', '#8a2cae', '#e88cf4'];
 const DUST = ['#fbe7a6', '#ffffff', '#c6e86a'];
 
 export class Renderer {
@@ -66,6 +70,7 @@ export class Renderer {
   private lastAge = 0; // the dragon's age in the previous frame
   private clock = 0;
   private crashAge = 0;
+  private sinceHit = 9; // seconds since a flask hit the boss
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private canvas: HTMLCanvasElement, private images: Images) {
@@ -78,13 +83,18 @@ export class Renderer {
     this.canvas.height = Math.round((width * VIEW.h) / VIEW.w);
   }
 
-  reset(): void { this.pops = []; this.booms = []; this.sparks = []; this.stride = 0; this.lastAge = 0; this.crashAge = 0; }
+  reset(): void { this.pops = []; this.booms = []; this.sparks = []; this.stride = 0; this.lastAge = 0; this.crashAge = 0; this.sinceHit = 9; }
 
   react(e: GameEvent): void {
     if (e.type === 'apple') this.pops.push({ x: e.x, y: e.y, age: 0 });
-    const boom = (dx: number, size: number, wait = 0) => { if ('x' in e) this.booms.push({ x: e.x + dx, y: e.y, age: -wait, size }); };
+    const onBoss = 'x' in e && e.x === BOSS.target.x && e.y === BOSS.target.y;
+    const boom = (dx: number, size: number, wait = 0) => { if ('x' in e) this.booms.push({ x: e.x + dx, y: e.y, age: -wait, size, onBoss }); };
     if (e.type === 'boom') boom(0, 1.1);
     if (e.type === 'dragon') { this.lastAge = 0; this.burst(e.x, e.y, 26, 420, MAGIC); }
+    if (e.type === 'boom' && onBoss) this.sinceHit = 0;
+    if (e.type === 'bounce') this.burst(e.x, e.y - 8, 5, 170, GOO);
+    if (e.type === 'splat') this.burst(e.x, e.y, 26, 420, GOO);
+    if (e.type === 'beaten') { boom(0, 1.5); boom(120, 1.3, 0.15); boom(40, 1.2, 0.4); boom(150, 1.4, 0.65); }
     if (e.type === 'lost') { boom(40, 1.5); boom(-90, 1.2, 0.08); boom(-210, 1, 0.16); }
   }
 
@@ -123,10 +133,10 @@ export class Renderer {
     for (const a of course.apples) if (!a.taken) g.drawImage(images.apple, a.x - shift, a.y, a.w, a.h);
     for (const h of course.hazards) g.drawImage(images[h.kind], h.x - shift, h.y, h.w, h.h);
 
-    const locked = course.missiles.filter((m) => m.phase === 'lock');
-    for (const m of course.missiles) {
-      if (m.phase === 'track' && locked.some((l) => Math.abs(l.y - m.y) < 70)) continue; // two signs would smudge together
-      this.drawMissile(m, m.phase === 'fly' && !world.crashed ? (course.speed + MISSILE.extraSpeed) * ahead : 0);
+    for (const s of course.slimes) this.drawSlime(s, world.crashed ? 0 : ahead, course.speed);
+    if (world.boss) {
+      this.drawBoss(world.boss, dt, world.crashed ? 0 : ahead);
+      this.drawRedFlask(world.boss, shift, world.crashed ? 0 : ahead);
     }
     if (dragon) this.drawDragon(dragon, world.dragonX, ahead);
     else this.drawFreddy(world, ahead);
@@ -134,6 +144,7 @@ export class Renderer {
 
     this.drawBooms(dt, world.crashed ? 0 : course.speed * dt);
     this.drawPops(dt);
+    if (world.boss) this.drawBossStatus(world.boss);
     if (showScore) this.drawScore(world.score);
   }
 
@@ -278,27 +289,77 @@ export class Renderer {
     }
   }
 
-  private drawMissile(m: Missile, shift: number): void {
-    if (m.phase === 'track' || m.phase === 'lock') {
-      const locked = m.phase === 'lock', steady = this.calm.matches;
-      if (!locked && !steady && Math.floor(this.clock * 12) % 3 === 0) return;
-      const pulse = locked && !steady ? 1.08 + 0.08 * Math.sin(this.clock * 30) : 1;
-      this.sprite(locked ? 'warnLock' : 'warnTrack', VIEW.w - 62, m.y, 0, PIXEL * pulse);
-      return;
+  /** Flat on landing, long while moving fast, round at the top of its bounce. */
+  private drawSlime(s: Slime, ahead: number, labSpeed: number): void {
+    if (s.delay > 0) return;
+    const ground = FLOOR - SLIME.r, y = Math.min(s.y + s.vy * ahead, ground);
+    const shape = s.landings && ground - y < 14 ? 'slimeFlat' : Math.abs(s.vy) > 330 ? 'slimeTall' : 'slimeRound';
+    this.sprite(shape, s.x - (labSpeed + SLIME.extraSpeed) * ahead, y);
+  }
+
+  /** Dr. Rotten in his machine. He flies in from the right, and leaves upwards or falls when beaten. */
+  private drawBoss(b: Boss, dt: number, ahead: number): void {
+    if (b.phase === 'wait' || b.phase === 'gone') return;
+    this.sinceHit += dt;
+    const { g } = this, age = b.age + ahead, moving = !this.calm.matches, broken = b.phase === 'broken';
+    let x = BOSS.x, y = BOSS.y + (moving ? Math.sin(this.clock * 2.6) * 7 : 0), turn = 0;
+    if (b.phase === 'enter') x += 330 * (1 - clamp01(age / (BOSS.enter * 0.8))) ** 2;
+    if (b.phase === 'escape') { const t = age / BOSS.escape; x += 420 * t * t; y -= 260 * t * t; }
+    if (broken) {
+      const fall = Math.max(0, age - 0.8);
+      if (moving) x += Math.sin(this.clock * 45) * 3;
+      x += 50 * fall * fall;
+      y += 210 * fall * fall;
+      turn = -0.12 * fall;
     }
-    if (m.phase !== 'fly') return;
-    const x = m.x - shift, flown = m.age - MISSILE.track - MISSILE.lock;
-    for (let i = 14; i > 0; i--) { // smoke stays behind in the lab, so it falls back at the extra speed
-      const age = i * 0.045;
-      if (age < flown) this.sprite(SMOKES[Math.min(3, Math.floor(i / 4))]!, x + 125 + age * MISSILE.extraSpeed, m.y + Math.sin((m.age - age) * 40) * 5);
+    const face = broken ? 'machineBroken' : this.sinceHit < 0.8 ? 'machineHit' : b.phase === 'flask' || b.phase === 'throw' ? 'machine' : 'machineLaugh';
+    const at = (name: ImageName, dx: number, dy: number) => { // dx and dy in pixels of the sprite's own grid
+      const img = this.images[name];
+      g.drawImage(img, dx * 2.75 - 121, dy * 2.75 - 102, img.width * PIXEL, img.height * PIXEL);
+    };
+    g.save();
+    g.translate(x + 121, y + 102);
+    g.rotate(turn);
+    at(broken ? 'netTorn' : 'net', 26, 62);
+    at(moving ? this.frame(JETS, 12) : 'flames1', 0, 69);
+    at(face, 0, 0);
+    g.restore();
+  }
+
+  private drawRedFlask(b: Boss, shift: number, ahead: number): void {
+    if (!b.flask) return;
+    const image = this.frame(RED_FLASKS, 9), x = b.flask.x + b.flask.w / 2, y = b.flask.y + b.flask.h / 2;
+    if (b.phase !== 'throw') { this.sprite(image, x - shift, y, 0, 0.8); return; }
+    const t = clamp01((b.age + ahead) / BOSS.throwTime), { target } = BOSS;
+    this.sprite(image, x + (target.x - x) * t, y + (target.y - y) * t - 480 * t * (1 - t), t * 3 * Math.PI, 0.8);
+  }
+
+  /** His name when he arrives, and his remaining strength. */
+  private drawBossStatus(b: Boss): void {
+    if (b.phase === 'wait' || b.phase === 'escape' || b.phase === 'gone') return;
+    const { g } = this;
+    for (let i = 0; i < BOSS.hits; i++) {
+      g.fillStyle = i < BOSS.hits - b.hits ? '#e64434' : '#3a3350';
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.roundRect(VIEW.w / 2 - BOSS.hits * 33 + 4 + i * 66, 50, 58, 20, 4);
+      g.fill();
+      g.stroke();
     }
-    this.sprite(this.frame(FLAMES, 14), x + 77, m.y);
+    if (b.phase !== 'enter') return;
+    g.save();
+    g.globalAlpha = clamp01((b.age - 0.3) / 0.25) * clamp01((BOSS.enter - b.age) / 0.25);
+    g.font = HUD_FONT.replace('30px', '78px');
+    g.textAlign = 'center';
+    this.text('Dr. Rotten', 600, 330, '#5e3191', 13);
+    g.restore();
   }
 
   private drawBooms(dt: number, scroll: number): void {
     this.booms = this.booms.filter((b) => (b.age += dt) < BOOMS.length * BOOM_FRAME);
     for (const b of this.booms) {
-      b.x -= scroll;
+      if (!b.onBoss) b.x -= scroll; // he keeps his place while the lab moves on
       if (b.age >= 0) this.sprite(BOOMS[Math.floor(b.age / BOOM_FRAME)]!, b.x, b.y, 0, PIXEL * b.size);
     }
   }
@@ -324,9 +385,9 @@ export class Renderer {
     g.drawImage(this.images.apple, 70 + g.measureText(label).width + 12, 68, SIZE.apple.w, SIZE.apple.h);
   }
 
-  private text(s: string, x: number, y: number, colour: string): void {
+  private text(s: string, x: number, y: number, colour: string, edge = 5): void {
     const { g } = this;
-    g.lineWidth = 5;
+    g.lineWidth = edge;
     g.lineJoin = 'round';
     g.strokeStyle = '#ffffff';
     g.strokeText(s, x, y);

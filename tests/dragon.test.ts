@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ARRIVAL, leap, swoop } from '../src/arrival';
-import { DRAGON, FLOOR, HELPER, MISSILE, PLAYER, SIZE, STEP } from '../src/config';
+import { DRAGON, FLOOR, HELPER, PLAYER, SIZE, SLIME, STEP } from '../src/config';
 import { Course } from '../src/game/course';
 import { breathing, newDragon } from '../src/game/dragon';
-import { newMissile, type Missile } from '../src/game/missile';
 import { playerBox } from '../src/game/player';
 import { seeded } from '../src/game/random';
+import { newSlime, type Slime } from '../src/game/slime';
 import { World } from '../src/game/world';
 
 const run = (w: World, seconds: number) => { for (let i = 0; i < Math.round(seconds / STEP); i++) w.step(STEP); };
@@ -14,7 +14,7 @@ const types = (w: World) => w.takeEvents().map((e) => e.type);
 /** A world whose course adds nothing by itself. */
 function emptyWorld(dragon = false) {
   const w = new World(seeded(1));
-  Object.assign(w.course, { fill: () => {}, hazards: [], apples: [], helpers: [], missiles: [], salvos: [] });
+  Object.assign(w.course, { fill: () => {}, hazards: [], apples: [], helpers: [], slimes: [], salvos: [] });
   if (dragon) {
     w.course.helpers = [{ x: PLAYER.x, y: FLOOR - SIZE.helper.h, ...SIZE.helper, given: false }];
     w.step(STEP);
@@ -26,7 +26,8 @@ function emptyWorld(dragon = false) {
   return w;
 }
 const evil = (x: number, y = FLOOR - SIZE.evil.h) => ({ kind: 'evil' as const, x, y, ...SIZE.evil });
-const flying = (x: number, y: number): Missile => ({ ...newMissile(), age: MISSILE.track + MISSILE.lock, phase: 'fly', x, y });
+/** A slime that hangs at this height for a moment. */
+const slimeAt = (x: number, y: number): Slime => ({ ...newSlime(0, 200), x, y, vy: 0 });
 /** Keeps the dragon between bursts of fire. */
 const noFire = (w: World) => { w.dragon!.age = DRAGON.slide + DRAGON.fire.length + 0.05; };
 
@@ -81,15 +82,15 @@ describe('the dragon', () => {
     w.course.hazards = [evil(PLAYER.x)]; w.step(STEP);
     expect(w.crashed).toBe(true);
   });
-  it('burns scientists and missiles but not spikes', () => {
+  it('burns scientists and slime but not spikes', () => {
     const w = emptyWorld(true);
     w.dragon!.age = DRAGON.slide;
     expect(breathing(w.dragon!)).toBe(true);
     w.course.hazards = [evil(480), { kind: 'pinUp', x: 460, y: FLOOR - SIZE.pinUp.h, ...SIZE.pinUp }];
-    w.course.missiles = [flying(500, w.dragon!.y)];
+    w.course.slimes = [slimeAt(500, w.dragon!.y)];
     w.step(STEP);
     expect(w.course.hazards.map((h) => h.kind)).toEqual(['pinUp']);
-    expect(w.course.missiles).toEqual([]);
+    expect(w.course.slimes).toEqual([]);
     expect(w.dragon).not.toBeNull();
     expect(w.score).toBe(0);
   });
@@ -102,42 +103,46 @@ describe('the dragon', () => {
   });
 });
 
-describe('missiles', () => {
-  it('follow Freddy, lock, then keep their height', () => {
-    const w = emptyWorld(), m = newMissile();
-    w.course.missiles = [m];
-    run(w, MISSILE.track - 0.1);
-    const floor = playerBox(w.player);
-    expect(m.phase).toBe('track'); expect(m.y).toBeCloseTo(floor.y + floor.h / 2);
-    run(w, 0.15);
-    const aim = m.y;
-    w.press(); run(w, 0.3);
-    expect(m.phase).toBe('lock'); expect(m.y).toBe(aim);
-    run(w, 0.4);
-    expect(m.phase).toBe('fly'); expect(m.y).toBe(aim); expect(m.x).toBeLessThan(MISSILE.x);
-    expect(types(w).filter((t) => t !== 'hop')).toEqual(['warn', 'lock', 'launch']);
+describe('slime', () => {
+  it('waits, then bounces to the same height each time, moving faster than the lab', () => {
+    const w = emptyWorld(), s = newSlime(0.5, 300), ground = FLOOR - SLIME.r, tops: number[] = [];
+    w.course.slimes = [s];
+    run(w, 0.4); expect(s.x).toBe(SLIME.x);
+    w.safe = 99;
+    let top = ground, landings = 0;
+    const from = w.course.distance, x = s.x;
+    for (let i = 0; i < 1.9 / STEP; i++) {
+      w.step(STEP);
+      expect(s.y).toBeLessThanOrEqual(ground);
+      top = Math.min(top, s.y);
+      if (s.landings > landings) { landings = s.landings; tops.push(ground - top); top = ground; }
+    }
+    expect(tops.length).toBeGreaterThan(0);
+    for (const t of tops) expect(Math.abs(t - 300)).toBeLessThan(6);
+    expect(x - s.x).toBeGreaterThan(w.course.distance - from);
+    expect(types(w)).toEqual(expect.arrayContaining(['lob', 'bounce']));
   });
-  it('end the run on foot, but only cost the dragon', () => {
+  it('ends the run on foot, but only costs the dragon', () => {
     const a = emptyWorld(), box = playerBox(a.player);
-    a.course.missiles = [flying(200, box.y + box.h / 2)];
-    run(a, 0.2); expect(a.crashed).toBe(true);
+    a.course.slimes = [slimeAt(180, box.y + 20)];
+    run(a, 0.2); expect(a.crashed).toBe(true); expect(types(a)).toContain('splat');
     const b = emptyWorld(true); noFire(b);
-    b.course.missiles = [flying(430, b.dragon!.y)];
+    b.course.slimes = [slimeAt(430, b.dragon!.y)];
     run(b, 0.1); expect(b.crashed).toBe(false); expect(b.dragon).toBeNull();
   });
-  it('arrive with no spikes or scientists around', () => {
-    let salvos = 0;
+  it('arrives with no spikes or scientists around', () => {
+    let seen = 0;
     const freddy = playerBox({ y: FLOOR, vy: 0 });
     for (let seed = 1; seed <= 20; seed++) {
       const c = new Course(seeded(seed), 80);
       for (let i = 0; i < 40 / STEP; i++) {
         c.advance(STEP);
-        if (!c.missiles.some((m) => m.phase !== 'wait' && m.x > PLAYER.x)) continue;
-        salvos++;
+        if (!c.slimes.some((s) => s.delay <= 0 && s.x > PLAYER.x)) continue;
+        seen++;
         expect(c.hazards.filter((h) => h.x < freddy.x + freddy.w && h.x + h.w > freddy.x)).toEqual([]);
       }
     }
-    expect(salvos).toBeGreaterThan(0);
+    expect(seen).toBeGreaterThan(0);
   });
 });
 

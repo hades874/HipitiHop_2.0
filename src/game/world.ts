@@ -1,16 +1,16 @@
-import { DRAGON, FLOOR, MISSILE, PLAYER } from '../config';
+import { BOSS, DRAGON, FLOOR, PLAYER } from '../config';
+import { moveBoss, newBoss, throwFlask, type Boss } from './boss';
 import { Course, hazardBoxes } from './course';
 import { breathing, fireBox, headBox, moveDragon, newDragon, type Dragon } from './dragon';
 import { overlaps, type Box } from './geometry';
-import { missileBox, type Missile, type MissilePhase } from './missile';
 import { hop, movePlayer, newPlayer, playerBox, type Player } from './player';
 import type { Random } from './random';
+import { slimeBox, type Slime } from './slime';
 
 export type GameEvent =
-  | { type: 'hop' | 'crash' | 'fire' | 'warn' | 'lock' | 'launch' }
-  | { type: 'apple' | 'boom' | 'dragon' | 'lost'; x: number; y: number };
+  | { type: 'hop' | 'crash' | 'fire' | 'throw' | 'lob' }
+  | { type: 'apple' | 'boom' | 'dragon' | 'lost' | 'beaten' | 'bounce' | 'splat'; x: number; y: number };
 
-const SOUND: Partial<Record<MissilePhase, 'warn' | 'lock' | 'launch'>> = { track: 'warn', lock: 'lock', fly: 'launch' };
 const middle = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 const ease = (t: number) => t * t * (3 - 2 * t);
 
@@ -23,6 +23,9 @@ export class World {
   crashed = false;
   /** Seconds left in which nothing can hurt Freddy. */
   safe = 0;
+  boss: Boss | null = null;
+  /** Seconds until the boss comes. */
+  bossIn = BOSS.first;
   private held = false;
   private slide = 0; // 0 at Freddy's place on foot, 1 at the dragon's
   private events: GameEvent[] = [];
@@ -56,6 +59,7 @@ export class World {
     this.slide = Math.max(0, Math.min(1, this.slide + (this.dragon ? dt : -dt) / DRAGON.slide));
     this.safe = Math.max(0, this.safe - dt);
     this.advance(dt);
+    this.fight(dt);
 
     const me = this.body();
     for (const apple of course.apples) {
@@ -69,22 +73,44 @@ export class World {
 
     if (this.dragon && breathing(this.dragon)) this.burn(fireBox(this.dragon, this.dragonX));
     if (this.safe > 0) return;
-    const missile = course.missiles.find((m) => m.phase === 'fly' && overlaps(me, missileBox(m)));
-    if (missile) this.explode(missile);
-    if (missile || course.hazards.some((h) => hazardBoxes(h).some((b) => overlaps(me, b)))) this.hit();
+    const slime = course.slimes.find((s) => s.delay <= 0 && overlaps(me, slimeBox(s)));
+    if (slime) this.splat(slime);
+    if (slime || course.hazards.some((h) => hazardBoxes(h).some((b) => overlaps(me, b)))) this.hit();
   }
 
   private body(): Box { return this.dragon ? headBox(this.dragon, this.dragonX) : playerBox(this.player, this.playerX); }
 
-  /** Moves the lab. Missiles aim at Freddy until they lock. */
+  /** Moves the lab, and notices slimes setting off and landing. */
   private advance(dt: number): void {
-    const phases = new Map(this.course.missiles.map((m) => [m, m.phase]));
+    const before = new Map(this.course.slimes.map((s) => [s, { waiting: s.delay > 0, landings: s.landings }]));
     this.course.advance(dt);
-    const target = middle(this.body()).y;
-    for (const m of this.course.missiles) {
-      if (m.phase === 'wait' || m.phase === 'track') m.y = target;
-      const sound = SOUND[m.phase];
-      if (sound && phases.get(m) !== m.phase) this.events.push({ type: sound });
+    for (const s of this.course.slimes) {
+      const was = before.get(s);
+      if (was?.waiting && s.delay <= 0) this.events.push({ type: 'lob' });
+      if (was && s.landings > was.landings) this.events.push({ type: 'bounce', x: s.x, y: FLOOR });
+    }
+  }
+
+  private fight(dt: number): void {
+    const { course } = this;
+    if (!this.boss) {
+      if ((this.bossIn -= dt) > 0) return;
+      this.boss = newBoss(course.wins);
+      course.hold();
+    }
+    const b = this.boss, before = b.phase;
+    moveBoss(b, course, dt);
+    if (b.phase === 'flask' && overlaps(this.body(), b.flask!)) {
+      throwFlask(b);
+      this.events.push({ type: 'throw' });
+    }
+    if (b.phase === before) return;
+    if (before === 'throw') this.events.push({ type: b.phase === 'broken' ? 'beaten' : 'boom', ...BOSS.target });
+    if (b.phase === 'broken' || b.phase === 'escape') course.resume();
+    if (b.phase === 'broken') { course.wins++; course.spill(); }
+    if (b.phase === 'gone') {
+      this.boss = null;
+      this.bossIn = BOSS.every;
     }
   }
 
@@ -98,16 +124,16 @@ export class World {
 
   private burn(fire: Box): void {
     const { course } = this;
-    for (const m of course.missiles.filter((m) => m.phase === 'fly' && overlaps(fire, missileBox(m)))) this.explode(m);
+    for (const s of course.slimes.filter((s) => s.delay <= 0 && overlaps(fire, slimeBox(s)))) this.splat(s);
     const burned = course.hazards.filter((h) => h.kind === 'evil' && hazardBoxes(h).some((b) => overlaps(fire, b)));
     if (!burned.length) return;
     course.hazards = course.hazards.filter((h) => !burned.includes(h));
     for (const h of burned) this.events.push({ type: 'boom', ...middle(h) });
   }
 
-  private explode(m: Missile): void {
-    this.course.missiles = this.course.missiles.filter((other) => other !== m);
-    this.events.push({ type: 'boom', x: m.x + MISSILE.w / 2, y: m.y });
+  private splat(s: Slime): void {
+    this.course.slimes = this.course.slimes.filter((other) => other !== s);
+    this.events.push({ type: 'splat', x: s.x, y: s.y });
   }
 
   /** Costs the dragon if there is one, otherwise the run. */
@@ -125,7 +151,7 @@ export class World {
     this.safe = DRAGON.safe;
     this.course.setDragon(false);
     for (const gone of this.course.clearScreen()) {
-      this.events.push({ type: 'boom', ...middle('kind' in gone ? gone : missileBox(gone)) });
+      this.events.push('kind' in gone ? { type: 'boom', ...middle(gone) } : { type: 'splat', x: gone.x, y: gone.y });
     }
   }
 

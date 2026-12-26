@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
 import * as S from './sprites.mjs';
 import { sheets } from './dragon-sprites.mjs';
+import { sheets as bossSheets } from './boss-sprites.mjs';
 import { run } from './freddy-run.mjs';
 
 const src = (f) => fileURLToPath(new URL(`./source/${f}`, import.meta.url));
@@ -138,7 +139,7 @@ async function menus() {
   await card.image().webp({ quality: 92 }).toFile(out('menu/card.webp'));
 }
 
-for (const dir of ['dragon', 'missile']) mkdirSync(out(dir), { recursive: true });
+for (const dir of ['dragon', 'effects', 'boss', 'slime']) mkdirSync(out(dir), { recursive: true });
 await Promise.all([
   background(), menus(),
   ...Object.entries(S.freddy).map(([n, rows]) => sprite(rows, S.freddyPalette, `characters/${n}.png`)),
@@ -146,7 +147,7 @@ await Promise.all([
   sprite(S.apple, S.applePalette, 'apple.png'),
   sprite(S.evil, S.evilPalette, 'characters/evilscientistnet.png'),
   sprite(S.good, S.goodPalette, 'characters/goodscientist.png'),
-  ...sheets.flatMap(([dir, set, palette]) => Object.entries(set).map(([n, rows]) => sprite(rows, palette, `${dir}/${n}.png`))),
+  ...[...sheets, ...bossSheets].flatMap(([dir, set, palette]) => Object.entries(set).map(([n, rows]) => sprite(rows, palette, `${dir}/${n}.png`))),
   ...Object.entries(S.pins).map(([n, rows]) => sprite(rows, S.pinPalette, `obs/${n}.png`)),
 ]);
 console.log('assets written to public/assets');

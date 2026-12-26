@@ -1,6 +1,6 @@
 import './style.css';
 import { GameAudio } from './audio';
-import { CRASH_PAUSE, SPEED, STEP, VIEW } from './config';
+import { BOSS, CRASH_PAUSE, SPEED, STEP, VIEW } from './config';
 import { World } from './game/world';
 import { listen } from './input';
 import { loadImages, Renderer } from './render';
@@ -15,6 +15,8 @@ const renderer = new Renderer(canvas, await loadImages());
 
 let world = new World();
 const empty = new World(); // the title screen: Freddy jogging through a lab with nothing in it
+/** While developing, adding ?boss to the address starts every run 5 seconds before he comes, at the speed of that moment. */
+const testBoss = new URLSearchParams(location.search).has('boss');
 let backTo: ScreenName = 'menu';
 let sinceCrash = 0;
 
@@ -35,6 +37,7 @@ function applySettings(): void {
 
 function startRun(): void {
   world = new World();
+  if (import.meta.env.DEV && testBoss) { world.course.elapsed = BOSS.first - 5; world.bossIn = 5; }
   renderer.reset();
   sinceCrash = 0;
   screens.show('play');

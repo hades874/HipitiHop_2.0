@@ -36,6 +36,9 @@ describe('speed', () => {
     expect(speedAt(SPEED.rampTime)).toBe(SPEED.max);
     expect(speedAt(9999)).toBe(SPEED.max);
     for (let t = 1; t < 200; t++) expect(speedAt(t)).toBeGreaterThanOrEqual(speedAt(t - 1));
+    // slow at first and always getting faster: the first half gains no more than the second
+    const half = speedAt(SPEED.rampTime / 2);
+    expect(half - SPEED.start).toBeLessThanOrEqual(SPEED.max - half + 0.001);
   });
 });
 
@@ -75,6 +78,6 @@ it('starts every run clean', () => {
   expect(b.course.distance).toBe(0);
   expect(b.player).toEqual({ y: FLOOR, vy: 0 });
   expect(b.dragon).toBeNull();
-  expect(b.course.missiles).toEqual([]);
+  expect(b.course.slimes).toEqual([]);
   expect(b.course.hazards).toEqual(c.course.hazards);
 });
