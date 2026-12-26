@@ -52,8 +52,9 @@ const html = `
       <dt><img src="${asset('apple.png')}" alt="Apples" width="33" height="36"></dt><dd>Save every <b class="red">apple</b> you can.</dd>
       <dt><img src="${asset('obs/pinS.png')}" alt="Spikes" width="112" height="40"></dt><dd>Spikes and evil scientists end the run.</dd>
       <dt><img src="${asset('slime/slimeRound.png')}" alt="Slime" width="54" height="51"></dt><dd>Slime bounces through the lab. Go over or under it.</dd>
-      <dt><img src="${asset('characters/goodOffer.png')}" alt="Good Scientist" width="43" height="66"></dt><dd>Touch the <b class="green">Good Scientist</b> to call a dragon.</dd>
+      <dt><img src="${asset('characters/goodOffer.png')}" alt="Good Scientist" width="36" height="55"></dt><dd>Touch the <b class="green">Good Scientist</b> to call a dragon.</dd>
       <dt><img src="${asset('dragon/head.png')}" alt="Dragon" width="77" height="58"></dt><dd>Hold to rise, let go to sink. It burns evil scientists. Spikes or slime cost you the dragon.</dd>
+      <dt><img src="${asset('boss/redFlask1.png')}" alt="Red flask" width="30" height="41"></dt><dd>Touch a <b class="red">red flask</b> to throw it at Dr. Rotten. Three hits win.</dd>
       <dt><kbd>P</kbd> <kbd>R</kbd> <kbd>M</kbd></dt><dd>Pause, resume, music on or off.</dd>
     </dl>
     <button class="btn" data-go="characters">Characters</button>
@@ -96,6 +97,7 @@ const html = `
 <section data-screen="over" class="dim">
   <h2>Game over</h2>
   <p class="result" role="status"></p>
+  <p class="wins"></p>
   <button class="btn" data-go="restart">Play again</button>
   <button class="btn" data-go="menu">Main menu</button>
 </section>`;
@@ -152,7 +154,10 @@ export class Screens {
     }));
   }
 
-  setResult(score: number, best: boolean): void {
+  setResult(score: number, best: boolean, wins: number): void {
+    const line = this.root.querySelector<HTMLElement>('.wins')!;
+    line.hidden = !wins;
+    line.textContent = `Dr. Rotten beaten${wins > 1 ? ` ${wins} times` : ''}!`;
     this.root.querySelector('.result')!.textContent =
       `${score} ${score === 1 ? 'apple' : 'apples'} saved${best ? '. New best!' : ''}`;
   }

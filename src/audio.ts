@@ -28,6 +28,12 @@ export class GameAudio {
     else this.music.pause();
   }
 
+  /** The music plays a little faster during a boss fight. The browser keeps its pitch. */
+  hurry(on: boolean): void {
+    const rate = on ? 1.12 : 1;
+    if (this.music.playbackRate !== rate) this.music.playbackRate = rate;
+  }
+
   play(type: GameEvent['type']): void {
     if (!this.soundOn || !this.ctx) return;
     if (this.ctx.state !== 'running') void this.ctx.resume();
@@ -44,13 +50,29 @@ export class GameAudio {
     if (type === 'bounce') this.tone('sine', 190, 80, 0.12, 0.12);
     if (type === 'splat') { this.noise(900, 200, 0.25, 0.2); this.tone('sine', 260, 60, 0.22, 0.16); }
     if (type === 'boom') this.noise(1100, 90, 0.4, 0.22);
-    if (type === 'lost' || type === 'beaten') { this.noise(1600, 70, 0.7, 0.3); this.tone('sawtooth', 260, 70, 0.5, 0.14); }
+    if (type === 'alarm') for (let i = 0; i < 3; i++) { // a siren, up and down
+      this.tone('square', 440, 700, 0.28, 0.05, i * 0.6);
+      this.tone('square', 700, 440, 0.28, 0.05, i * 0.6 + 0.3);
+    }
+    if (type === 'hit') { // glass, then a clang
+      this.noise(6000, 1200, 0.25, 0.16);
+      this.tone('square', 520, 180, 0.22, 0.08, 0.04);
+      this.tone('triangle', 1250, 1180, 0.3, 0.08);
+    }
+    if (type === 'beaten') { // the machine winds down between explosions
+      this.noise(1600, 70, 0.7, 0.3);
+      this.noise(1100, 90, 0.5, 0.2, 0.4);
+      this.noise(900, 60, 0.7, 0.22, 0.7);
+      this.tone('sawtooth', 620, 45, 1.6, 0.1, 0.1);
+    }
+    if (type === 'escape') for (let i = 0; i < 4; i++) this.tone('sawtooth', 330 - i * 35, 230 - i * 30, 0.13, 0.08, i * 0.17); // ha ha ha ha
+    if (type === 'lost') { this.noise(1600, 70, 0.7, 0.3); this.tone('sawtooth', 260, 70, 0.5, 0.14); }
     if (type === 'crash') { this.tone('sawtooth', 320, 60, 0.45, 0.18); this.tone('square', 110, 45, 0.3, 0.12); }
   }
 
   /** Filtered noise, for fire, engines and explosions. */
-  private noise(from: number, to: number, length: number, volume: number): void {
-    const ctx = this.ctx!, t = ctx.currentTime;
+  private noise(from: number, to: number, length: number, volume: number, delay = 0): void {
+    const ctx = this.ctx!, t = ctx.currentTime + delay;
     if (!this.hiss) {
       this.hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const data = this.hiss.getChannelData(0);

@@ -8,8 +8,8 @@ import type { Random } from './random';
 import { slimeBox, type Slime } from './slime';
 
 export type GameEvent =
-  | { type: 'hop' | 'crash' | 'fire' | 'throw' | 'lob' }
-  | { type: 'apple' | 'boom' | 'dragon' | 'lost' | 'beaten' | 'bounce' | 'splat'; x: number; y: number };
+  | { type: 'hop' | 'crash' | 'fire' | 'throw' | 'lob' | 'alarm' | 'escape' }
+  | { type: 'apple' | 'boom' | 'dragon' | 'lost' | 'hit' | 'beaten' | 'bounce' | 'splat'; x: number; y: number };
 
 const middle = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -109,7 +109,9 @@ export class World {
       this.events.push({ type: 'throw' });
     }
     if (b.phase === before) return;
-    if (before === 'throw') this.events.push({ type: b.phase === 'broken' ? 'beaten' : 'boom', ...BOSS.target });
+    if (before === 'throw') this.events.push({ type: b.phase === 'broken' ? 'beaten' : 'hit', ...BOSS.target });
+    if (b.phase === 'enter') this.events.push({ type: 'alarm' });
+    if (b.phase === 'escape') this.events.push({ type: 'escape' });
     if (b.phase === 'broken' || b.phase === 'escape') course.resume();
     if (b.phase === 'broken') { course.wins++; course.spill(); }
     if (b.phase === 'gone') {

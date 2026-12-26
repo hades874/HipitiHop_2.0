@@ -51,7 +51,9 @@ describe('Dr. Rotten', () => {
     }
     expect(w.boss!.phase).toBe('broken');
     expect(w.course.apples.filter((a) => a.x >= BOSS.x).length).toBeGreaterThanOrEqual(BOSS.apples);
-    expect(w.takeEvents().filter((e) => e.type === 'beaten')).toHaveLength(1);
+    const events = w.takeEvents().map((e) => e.type), count = (t: string) => events.filter((e) => e === t).length;
+    expect([count('alarm'), count('hit'), count('beaten'), count('escape')]).toEqual([1, BOSS.hits - 1, 1, 0]);
+    expect(w.course.wins).toBe(1);
     until(w, 'away');
     for (let i = 0; i < 10 / STEP; i++) { w.safe = 9; w.step(STEP); }
     expect(w.course.hazards.length + w.course.slimes.length + w.course.salvos.length).toBeGreaterThan(0);
@@ -70,7 +72,9 @@ describe('Dr. Rotten', () => {
     expect(w.boss!.hits).toBe(0);
     expect(w.crashed).toBe(false);
     expect(w.score).toBeGreaterThanOrEqual(score);
-    expect(w.takeEvents().some((e) => e.type === 'beaten')).toBe(false);
+    const events = w.takeEvents().map((e) => e.type);
+    expect(events).toContain('escape');
+    expect(events).not.toContain('beaten');
     until(w, 'away');
     expect(w.bossIn).toBeCloseTo(BOSS.every);
   });

@@ -87,11 +87,11 @@ export class Renderer {
 
   react(e: GameEvent): void {
     if (e.type === 'apple') this.pops.push({ x: e.x, y: e.y, age: 0 });
-    const onBoss = 'x' in e && e.x === BOSS.target.x && e.y === BOSS.target.y;
+    const onBoss = e.type === 'hit' || e.type === 'beaten';
     const boom = (dx: number, size: number, wait = 0) => { if ('x' in e) this.booms.push({ x: e.x + dx, y: e.y, age: -wait, size, onBoss }); };
-    if (e.type === 'boom') boom(0, 1.1);
+    if (e.type === 'boom' || e.type === 'hit') boom(0, 1.1);
     if (e.type === 'dragon') { this.lastAge = 0; this.burst(e.x, e.y, 26, 420, MAGIC); }
-    if (e.type === 'boom' && onBoss) this.sinceHit = 0;
+    if (e.type === 'hit') this.sinceHit = 0;
     if (e.type === 'bounce') this.burst(e.x, e.y - 8, 5, 170, GOO);
     if (e.type === 'splat') this.burst(e.x, e.y, 26, 420, GOO);
     if (e.type === 'beaten') { boom(0, 1.5); boom(120, 1.3, 0.15); boom(40, 1.2, 0.4); boom(150, 1.4, 0.65); }

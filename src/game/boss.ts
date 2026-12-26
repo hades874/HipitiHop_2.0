@@ -48,6 +48,9 @@ function next(b: Boss, c: Course): void {
   enter(b, 'attack');
 }
 
+/** From his arrival until he is beaten or leaves. */
+export const fighting = (b: Boss | null): boolean => !!b && ['enter', 'attack', 'flask', 'throw'].includes(b.phase);
+
 /** Freddy touched the flask: it flies at the machine. */
 export const throwFlask = (b: Boss): void => enter(b, 'throw');
 

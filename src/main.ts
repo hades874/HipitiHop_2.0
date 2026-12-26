@@ -1,6 +1,7 @@
 import './style.css';
 import { GameAudio } from './audio';
 import { BOSS, CRASH_PAUSE, SPEED, STEP, VIEW } from './config';
+import { fighting } from './game/boss';
 import { World } from './game/world';
 import { listen } from './input';
 import { loadImages, Renderer } from './render';
@@ -49,7 +50,7 @@ function finishRun(): void {
   saved.scores = addScore(saved.scores, { name: saved.name || 'Player', score });
   save(saved);
   screens.setScores(saved.scores);
-  screens.setResult(score, best);
+  screens.setResult(score, best, world.course.wins);
   screens.show('over');
 }
 
@@ -94,6 +95,7 @@ function frame(now: number): void {
     for (const e of world.takeEvents()) { audio.play(e.type); renderer.react(e); }
     if (world.crashed && (sinceCrash += dt) >= CRASH_PAUSE) finishRun();
   }
+  audio.hurry(['play', 'pause'].includes(screens.current) && !world.crashed && fighting(world.boss));
   if (screens.current === 'title') {
     empty.course.distance += SPEED.start * dt;
     empty.course.hazards = empty.course.apples = empty.course.helpers = [];

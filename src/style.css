@@ -17,6 +17,7 @@ section { position: absolute; inset: 0; }
 .title h1 { font: 900 132px/1 "Arial Black", Impact, Arial, sans-serif; letter-spacing: 4px; color: #fff; text-shadow: 0 6px 0 #34506e, 0 12px 24px #0008; }
 .dim h2 { font-size: 76px; line-height: 1; font-weight: 800; color: #fff; text-shadow: 0 4px 12px #000a; }
 .result { font-size: 38px; font-weight: 700; color: #fff; }
+.wins { font-size: 30px; font-weight: 700; color: #d9b8f2; }
 
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
@@ -51,7 +52,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .paper .btn { font-family: Calibri, Carlito, "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 26px; }
 .green { color: #5c9a12; } .red { color: #e02020; }
 body:has(.hud:not([hidden])) { touch-action: none; } /* holding a finger down must not turn into scrolling */
-dl { display: grid; grid-template-columns: auto 1fr; font-size: 25px; gap: 6px 32px; align-items: center; text-align: left; }
+dl { display: grid; grid-template-columns: auto 1fr; font-size: 23px; line-height: 1.25; gap: 5px 32px; align-items: center; text-align: left; }
 dt { display: flex; gap: 8px; justify-content: flex-end; } dd { margin: 0; }
 kbd { font: 700 20px/34px Calibri, Carlito, "Helvetica Neue", Arial, sans-serif; min-width: 36px; padding: 0 10px; text-align: center; border-radius: 6px; background: #eef1f4; box-shadow: 0 3px 0 #9aa7b5; }
 .switch { display: flex; justify-content: space-between; align-items: center; width: 380px; font-size: 36px; cursor: pointer; }

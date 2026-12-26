@@ -109,19 +109,6 @@ function net(full) {
   return g.rows();
 }
 
-/** A small hovering lamp. One in the top lane and one in the bottom lane fire the outer lasers. */
-function pod(hot) {
-  const g = new Grid(28, 26);
-  g.poly([[13, 19], [20, 19], [16.5, 25]], 'O').poly([[14.5, 19], [18.5, 19], [16.5, 22]], 'y');
-  const b = new Grid(28, 26);
-  b.oval(16, 11, 10, 8.5, 'B').oval(16, 8.5, 9, 5.5, 'a', 'B').oval(17, 15.5, 8, 4, 'c', 'B');
-  b.poly([[14, 1], [18, 1], [18, 20], [14, 20]], 'V', 'aBc').line(14, 1, 14, 20, 'U');
-  b.poly([[2, 5], [8, 3], [8, 19], [2, 17]], 'd').poly([[2, 5], [8, 3], [8, 7], [2, 8]], 'c').oval(3.5, 11, 3, 4.6, hot ? 'Y' : 'r');
-  if (hot) b.oval(3.5, 11, 3, 4.6, 'y').oval(3.2, 11, 2, 3, 'Y'); else b.set(3, 8, 'S').set(3, 9, 'S');
-  g.put(b.outline().rows(), 0, 0);
-  return g.rows();
-}
-
 // The green flask in another colour, with a burning fuse, so nobody takes it for the dragon's
 const [, flasks, flaskPalette] = others.find(([, set]) => set.flask1);
 const redPalette = { ...flaskPalette, g: '#ff6a2a', G: '#d8241c', B: '#ffe27a', c: '#fbe3dc', '#': '#4a1424', y: '#ffd23e', o: '#ff8a1e', w: '#fff8d0' };
@@ -158,7 +145,7 @@ function slime(shape) {
 
 /** Folder, sprites, colours. */
 export const sheets = [
-  ['boss', { machine: machine('calm'), machineLaugh: machine('laugh'), machineHit: machine('hit'), machineBroken: machine('broken'), flames1: flames(0), flames2: flames(1), flames3: flames(2), pod: pod(false), podHot: pod(true) }, palette],
+  ['boss', { machine: machine('calm'), machineLaugh: machine('laugh'), machineHit: machine('hit'), machineBroken: machine('broken'), flames1: flames(0), flames2: flames(1), flames3: flames(2) }, palette],
   ['boss', { net: net(true), netTorn: net(false) }, netPalette],
   ['boss', { redFlask1: redFlask(0), redFlask2: redFlask(1), redFlask3: redFlask(2) }, redPalette],
   ['slime', { slimeRound: slime('round'), slimeTall: slime('tall'), slimeFlat: slime('flat') }, slimePalette],

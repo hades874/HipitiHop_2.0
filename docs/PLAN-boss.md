@@ -1,6 +1,6 @@
 # HipitiHop 2.0: boss fight
 
-**Status:** steps 1 and 2 are built, then changed after the first playtest (2026-12-26). Where this section and the rest differ, this section is right.
+**Status:** done, with changes after the first playtest (2026-12-26). Where this section and the rest differ, this section is right.
 
 ## Changes after the first playtest
 
@@ -15,7 +15,10 @@ Feedback: too easy; the speed should start slow and build up; missiles feel like
 | Red flasks | Bob up and down |
 | After a win | The lab gets 30 faster, at most twice |
 | Good Scientist | Comes at least 15 s after a boss fight |
-| Lasers | On hold: warned-about lasers across the screen are also a Jetpack Joyride idea. A replacement is to be decided |
+| Third attack | None for now. The lasers were dropped (also a Jetpack Joyride idea), and so was a giant fan |
+| Dragon's name | Stays Mr. Cuddles |
+
+**Second playtest (2026-12-26):** approved. The finishing touches are in too: his own sounds, faster music during the fight, a tutorial line for the red flask, and "Dr. Rotten beaten" on the game over screen. The plan is complete.
 
 ## The idea
 
