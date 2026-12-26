@@ -1,0 +1,7 @@
+node_modules
+dist
+.DS_Store
+*.log
+
+# Written by tools/preview.mjs
+tools/preview.png

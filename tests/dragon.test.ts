@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { ARRIVAL, leap, swoop } from '../src/arrival';
+import { DRAGON, FLOOR, HELPER, MISSILE, PLAYER, SIZE, STEP } from '../src/config';
+import { Course } from '../src/game/course';
+import { breathing, newDragon } from '../src/game/dragon';
+import { newMissile, type Missile } from '../src/game/missile';
+import { playerBox } from '../src/game/player';
+import { seeded } from '../src/game/random';
+import { World } from '../src/game/world';
+
+const run = (w: World, seconds: number) => { for (let i = 0; i < Math.round(seconds / STEP); i++) w.step(STEP); };
+const types = (w: World) => w.takeEvents().map((e) => e.type);
+
+/** A world whose course adds nothing by itself. */
+function emptyWorld(dragon = false) {
+  const w = new World(seeded(1));
+  Object.assign(w.course, { fill: () => {}, hazards: [], apples: [], helpers: [], missiles: [], salvos: [] });
+  if (dragon) {
+    w.course.helpers = [{ x: PLAYER.x, y: FLOOR - SIZE.helper.h, ...SIZE.helper, given: false }];
+    w.step(STEP);
+    run(w, DRAGON.safe + STEP);
+    w.takeEvents();
+    expect(w.dragon).not.toBeNull();
+    expect(w.safe).toBe(0);
+  }
+  return w;
+}
+const evil = (x: number, y = FLOOR - SIZE.evil.h) => ({ kind: 'evil' as const, x, y, ...SIZE.evil });
+const flying = (x: number, y: number): Missile => ({ ...newMissile(), age: MISSILE.track + MISSILE.lock, phase: 'fly', x, y });
+/** Keeps the dragon between bursts of fire. */
+const noFire = (w: World) => { w.dragon!.age = DRAGON.slide + DRAGON.fire.length + 0.05; };
+
+describe('the Good Scientist', () => {
+  it('gives a dragon once, on touch, and does no harm', () => {
+    const w = emptyWorld();
+    w.course.helpers = [{ x: 200, y: FLOOR - SIZE.helper.h, ...SIZE.helper, given: false }];
+    run(w, 1);
+    expect(w.dragon).not.toBeNull();
+    expect(w.crashed).toBe(false);
+    expect(types(w).filter((t) => t === 'dragon')).toHaveLength(1);
+  });
+  it('gives nothing when Freddy hops over him', () => {
+    const w = emptyWorld();
+    w.course.helpers = [{ x: 200, y: FLOOR - SIZE.helper.h, ...SIZE.helper, given: false }];
+    w.player.y = 300;
+    for (let i = 0; i < 100; i++) { if (i % 40 === 0) w.press(); w.step(STEP); }
+    expect(w.dragon).toBeNull();
+  });
+  it('comes back regularly, but not while there is a dragon', () => {
+    const c = new Course(seeded(5)), seen = new Set<object>();
+    const wait = (s: number) => { for (let i = 0; i < s / STEP; i++) { c.advance(STEP); c.helpers.forEach((h) => seen.add(h)); } };
+    wait(HELPER.first - 1); expect(seen.size).toBe(0);
+    wait(9); expect(seen.size).toBe(1);
+    c.setDragon(true); wait(90); expect(seen.size).toBe(1);
+    c.setDragon(false); wait(HELPER.every + 9); expect(seen.size).toBe(2);
+  });
+});
+
+describe('the dragon', () => {
+  it('rises while held, sinks when released, and stays inside the lab', () => {
+    const w = emptyWorld(true), start = w.dragon!.y;
+    w.press(); run(w, 0.5);
+    expect(w.dragon!.y).toBeLessThan(start);
+    run(w, 3); expect(w.dragon!.y).toBe(DRAGON.top);
+    w.release(); run(w, 3); expect(w.dragon!.y).toBe(DRAGON.bottom);
+    expect(types(w)).not.toContain('hop');
+  });
+  it('takes one hit for Freddy, clears the screen, and gives him time to recover', () => {
+    const w = emptyWorld(true);
+    noFire(w);
+    w.course.hazards = [{ kind: 'pinS', x: 400, y: 600, ...SIZE.pinS }, evil(900), evil(1290)];
+    w.step(STEP);
+    expect(w.dragon).toBeNull();
+    expect(w.crashed).toBe(false);
+    expect(w.course.hazards).toHaveLength(1);
+    expect(types(w)).toEqual(expect.arrayContaining(['lost', 'boom']));
+    w.course.hazards = [evil(w.playerX)]; w.step(STEP);
+    expect(w.crashed).toBe(false);
+    w.course.hazards = []; run(w, DRAGON.safe + STEP);
+    expect(w.playerX).toBe(PLAYER.x);
+    w.course.hazards = [evil(PLAYER.x)]; w.step(STEP);
+    expect(w.crashed).toBe(true);
+  });
+  it('burns scientists and missiles but not spikes', () => {
+    const w = emptyWorld(true);
+    w.dragon!.age = DRAGON.slide;
+    expect(breathing(w.dragon!)).toBe(true);
+    w.course.hazards = [evil(480), { kind: 'pinUp', x: 460, y: FLOOR - SIZE.pinUp.h, ...SIZE.pinUp }];
+    w.course.missiles = [flying(500, w.dragon!.y)];
+    w.step(STEP);
+    expect(w.course.hazards.map((h) => h.kind)).toEqual(['pinUp']);
+    expect(w.course.missiles).toEqual([]);
+    expect(w.dragon).not.toBeNull();
+    expect(w.score).toBe(0);
+  });
+  it('breathes fire only in bursts', () => {
+    const d = newDragon(400);
+    expect(breathing(d)).toBe(false);
+    d.age = DRAGON.slide + 0.1; expect(breathing(d)).toBe(true);
+    d.age = DRAGON.slide + DRAGON.fire.length + 0.1; expect(breathing(d)).toBe(false);
+    d.age = DRAGON.slide + DRAGON.fire.every + 0.1; expect(breathing(d)).toBe(true);
+  });
+});
+
+describe('missiles', () => {
+  it('follow Freddy, lock, then keep their height', () => {
+    const w = emptyWorld(), m = newMissile();
+    w.course.missiles = [m];
+    run(w, MISSILE.track - 0.1);
+    const floor = playerBox(w.player);
+    expect(m.phase).toBe('track'); expect(m.y).toBeCloseTo(floor.y + floor.h / 2);
+    run(w, 0.15);
+    const aim = m.y;
+    w.press(); run(w, 0.3);
+    expect(m.phase).toBe('lock'); expect(m.y).toBe(aim);
+    run(w, 0.4);
+    expect(m.phase).toBe('fly'); expect(m.y).toBe(aim); expect(m.x).toBeLessThan(MISSILE.x);
+    expect(types(w).filter((t) => t !== 'hop')).toEqual(['warn', 'lock', 'launch']);
+  });
+  it('end the run on foot, but only cost the dragon', () => {
+    const a = emptyWorld(), box = playerBox(a.player);
+    a.course.missiles = [flying(200, box.y + box.h / 2)];
+    run(a, 0.2); expect(a.crashed).toBe(true);
+    const b = emptyWorld(true); noFire(b);
+    b.course.missiles = [flying(430, b.dragon!.y)];
+    run(b, 0.1); expect(b.crashed).toBe(false); expect(b.dragon).toBeNull();
+  });
+  it('arrive with no spikes or scientists around', () => {
+    let salvos = 0;
+    const freddy = playerBox({ y: FLOOR, vy: 0 });
+    for (let seed = 1; seed <= 20; seed++) {
+      const c = new Course(seeded(seed), 80);
+      for (let i = 0; i < 40 / STEP; i++) {
+        c.advance(STEP);
+        if (!c.missiles.some((m) => m.phase !== 'wait' && m.x > PLAYER.x)) continue;
+        salvos++;
+        expect(c.hazards.filter((h) => h.x < freddy.x + freddy.w && h.x + h.w > freddy.x)).toEqual([]);
+      }
+    }
+    expect(salvos).toBeGreaterThan(0);
+  });
+});
+
+describe("the dragon's entrance", () => {
+  it('starts off screen and ends exactly where the dragon really is, before anything can hurt it', () => {
+    expect(PLAYER.x + 30 + swoop(0).dx + 90).toBeLessThan(0); // 90: from the neck to the tip of the snout
+    expect(swoop(ARRIVAL.end).dx).toBeCloseTo(0);
+    expect(swoop(ARRIVAL.end).dy).toBeCloseTo(0);
+    expect(ARRIVAL.end).toBeLessThan(DRAGON.safe);
+  });
+  it('has Freddy land upright in the saddle', () => {
+    const { along, up, turn } = leap(ARRIVAL.leap);
+    expect([along, up, turn % (2 * Math.PI)]).toEqual([1, 0, 0]);
+  });
+});

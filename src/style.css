@@ -1,0 +1,67 @@
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #1f2a38; overscroll-behavior: none; }
+body {
+  font: 26px/1.4 Calibri, Carlito, "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #16202c;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#stage { position: fixed; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; background: #c3eeea; }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; }
+section { position: absolute; inset: 0; }
+[hidden] { display: none !important; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.art { background-size: 100% 100%; background-color: #7f9fce; }
+.card { background-image: url(/assets/menu/card.webp); }
+.dim { background: #14202ea8; }
+.title, .dim { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+.title h1 { font: 900 132px/1 "Arial Black", Impact, Arial, sans-serif; letter-spacing: 4px; color: #fff; text-shadow: 0 6px 0 #34506e, 0 12px 24px #0008; }
+.dim h2 { font-size: 76px; line-height: 1; font-weight: 800; color: #fff; text-shadow: 0 4px 12px #000a; }
+.result { font-size: 38px; font-weight: 700; color: #fff; }
+
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 5px solid #ffb300; outline-offset: 3px; }
+.btn {
+  min-width: 272px; height: 62px; padding: 0 28px; border: 0; border-radius: 9px; font-weight: 700; text-transform: uppercase;
+  background: linear-gradient(#fff, #f4f5f1); box-shadow: inset 0 0 0 4px #fff, inset 0 -6px 8px #0002, 0 8px 14px #0005;
+}
+.btn:hover { background: #e3f6d0; }
+.btn:active { transform: translateY(2px); }
+.wide { min-width: 380px; }
+.corner { position: absolute; left: 24px; bottom: 24px; min-width: 150px; }
+
+/* Live buttons on top of the ones drawn in the original menu picture */
+.hot { position: absolute; left: 186px; width: 274px; height: 62px; border: 0; border-radius: 9px; background: none; color: transparent; font-size: 0; }
+.hot.square { left: 1200px; width: 60px; height: 60px; }
+.hot:hover { background: #7ac52038; box-shadow: 0 0 0 4px #a4d040; }
+.back { position: absolute; left: 6px; bottom: 6px; width: 80px; height: 72px; border: 0; border-radius: 12px; background: none; }
+.back:hover { background: #ffffff59; }
+
+.scores { list-style: none; padding: 0; }
+.scores li { position: absolute; left: 360px; width: 514px; height: 70px; display: flex; justify-content: space-between; align-items: center; color: #000; }
+.scores li:nth-child(1) { top: 150px; } .scores li:nth-child(2) { top: 265px; } .scores li:nth-child(3) { top: 380px; }
+.scores li:nth-child(4) { top: 495px; } .scores li:nth-child(5) { top: 610px; }
+
+.paper {
+  position: absolute; left: 158px; top: 92px; width: 966px; height: 552px; padding: 24px 90px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; text-align: center;
+  font-family: "Ink Free", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; font-size: 30px;
+}
+.paper h2 { font-size: 46px; line-height: 1.1; }
+.paper .btn { font-family: Calibri, Carlito, "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 26px; }
+.green { color: #5c9a12; } .red { color: #e02020; }
+body:has(.hud:not([hidden])) { touch-action: none; } /* holding a finger down must not turn into scrolling */
+dl { display: grid; grid-template-columns: auto 1fr; font-size: 25px; gap: 6px 32px; align-items: center; text-align: left; }
+dt { display: flex; gap: 8px; justify-content: flex-end; } dd { margin: 0; }
+kbd { font: 700 20px/34px Calibri, Carlito, "Helvetica Neue", Arial, sans-serif; min-width: 36px; padding: 0 10px; text-align: center; border-radius: 6px; background: #eef1f4; box-shadow: 0 3px 0 #9aa7b5; }
+.switch { display: flex; justify-content: space-between; align-items: center; width: 380px; font-size: 36px; cursor: pointer; }
+.switch input { width: 38px; height: 38px; accent-color: #5c9a12; cursor: pointer; }
+#player { width: 420px; height: 66px; text-align: center; font-size: 36px; border: 3px solid #465a72; border-radius: 9px; background: #fff; user-select: text; -webkit-user-select: text; }
+
+.hud { pointer-events: none; }
+.round { pointer-events: auto; position: absolute; top: 60px; right: 40px; width: 60px; height: 60px; border: 0; border-radius: 12px; font-size: 24px; background: #ffffffd9; box-shadow: 0 3px 8px #0004; }
+.round[data-go=music] { right: 114px; font-size: 32px; }
+.round[aria-pressed=false] { color: #98a3ae; background: linear-gradient(to top right, transparent 47%, #d02a2a 47% 53%, transparent 53%) #ffffffd9; }
+
+#rotate { display: none; position: fixed; inset: 0; z-index: 1; place-items: center; padding: 32px; text-align: center; font-size: 28px; color: #fff; background: #1f2a38; }
+@media (orientation: portrait) and (pointer: coarse) { #rotate { display: grid; } }
