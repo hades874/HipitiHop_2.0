@@ -35,6 +35,7 @@ The story screen already says Freddy is being researched "to become a huge DRAGO
 - Only the head can be hit, including the jaw. The body and Freddy are safe.
 - Fire bursts for about 0.6 s every 1.8 s, and also whenever an evil scientist comes within reach. It burns evil scientists and missiles. Steel spikes are not affected.
 - Evil scientists cannot hurt the dragon and burn when it touches them; only spikes and slime can hurt it. It does not aim its fire at slime.
+- An evil scientist always comes soon after the dragon does, and they are more common while Freddy has it.
 - After a hit: explosion, every hazard on screen is cleared, Freddy drops back to x = 80 and cannot be hurt for 1.5 s.
 - The score stays "apples saved". Burning things gives no points, so old scores remain comparable.
 

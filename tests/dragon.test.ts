@@ -117,6 +117,23 @@ describe('the dragon', () => {
     w.step(STEP);
     expect(breathing(w.dragon!)).toBe(false);
   });
+  it('always meets an evil scientist soon, and more of them than Freddy does on foot', () => {
+    const count = (dragon: boolean) => {
+      let all = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const c = new Course(seeded(seed), 30), seen = new Set<object>();
+        if (dragon) c.setDragon(true);
+        for (let i = 0; i < 30 / STEP; i++) {
+          c.advance(STEP);
+          for (const h of c.hazards) if (h.kind === 'evil') seen.add(h);
+          if (dragon && i === 6 / STEP) expect(seen.size).toBeGreaterThan(0);
+        }
+        all += seen.size;
+      }
+      return all;
+    };
+    expect(count(true)).toBeGreaterThan(1.4 * count(false));
+  });
   it('burns a scientist it touches between bursts', () => {
     const w = emptyWorld(true);
     w.dragon!.y = DRAGON.bottom;

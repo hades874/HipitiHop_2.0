@@ -1,4 +1,4 @@
-import { BOSS, COURSE, FLOOR, HELPER, PLAYER, SIZE, SLIME, SPEED, VIEW } from '../config';
+import { BOSS, COURSE, DRAGON, FLOOR, HELPER, PLAYER, SIZE, SLIME, SPEED, VIEW } from '../config';
 import type { Box } from './geometry';
 import type { Random } from './random';
 import { lobbedSlime, moveSlime, newSlime, slimeTime, type Slime } from './slime';
@@ -110,6 +110,8 @@ export class Course {
   private last = '';
   private helperIn = HELPER.first;
   private dragon = false;
+  /** The dragon has just come: an evil scientist is next, for it to burn. */
+  private prey = false;
   /** During a boss fight the lab adds nothing of its own. */
   private held = false;
 
@@ -147,6 +149,7 @@ export class Course {
   /** No Good Scientist while Freddy has a dragon; the wait for the next one starts when it is gone. */
   setDragon(on: boolean): void {
     this.dragon = on;
+    this.prey = on;
     this.helperIn = HELPER.every;
   }
 
@@ -180,9 +183,15 @@ export class Course {
   }
 
   private choose() {
+    if (this.prey) {
+      this.prey = false;
+      this.last = 'evil';
+      return patterns.evil!;
+    }
+    const weight = (name: string) => patterns[name]!.weight * (this.dragon && name.startsWith('evil') ? DRAGON.evil : 1);
     const open = Object.entries(patterns).filter(([name, p]) => p.from <= this.elapsed && name !== this.last);
-    let roll = this.random() * open.reduce((sum, [, p]) => sum + p.weight, 0);
-    const [name, pattern] = open.find(([, p]) => (roll -= p.weight) < 0) ?? open[0]!;
+    let roll = this.random() * open.reduce((sum, [name]) => sum + weight(name), 0);
+    const [name, pattern] = open.find(([name]) => (roll -= weight(name)) < 0) ?? open[0]!;
     this.last = name;
     return pattern;
   }
